@@ -1,0 +1,8 @@
+node_modules
+.next
+.env*
+!.env.example
+next-env.d.ts
+*.tsbuildinfo
+# Berisi kunci jawaban, jangan pernah di-commit
+supabase/seed*
