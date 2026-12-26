@@ -3,6 +3,8 @@
 Website belajar pemrograman: latihan singkat, ujian akhir, sertifikat, dan peringkat.
 Dibuat dengan Next.js dan Supabase.
 
+Situs: https://belajar-coding-coral.vercel.app
+
 ## Menjalankan di komputer
 
     npm install
