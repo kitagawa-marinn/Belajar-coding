@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { CountUp, Icon } from "@/components/fx";
 import { MAX_HEARTS, useStore, writeGuest } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
@@ -31,9 +32,9 @@ export function useHeartCountdown() {
 }
 
 const links = [
-  ["/belajar", "Belajar"],
-  ["/praktik", "Praktik"],
-  ["/peringkat", "Peringkat"],
+  ["/belajar", "Belajar", "book"],
+  ["/praktik", "Praktik", "bolt"],
+  ["/peringkat", "Peringkat", "trophy"],
 ] as const;
 
 export default function Shell({ children }: { children: ReactNode }) {
@@ -60,10 +61,10 @@ export default function Shell({ children }: { children: ReactNode }) {
     <div className="shell">
       <nav className="side" aria-label="Menu utama">
         <Logo />
-        {links.map(([href, label]) => (
-          <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined}>{label}</Link>
+        {links.map(([href, label, icon]) => (
+          <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined}><Icon name={icon} />{label}</Link>
         ))}
-        <button type="button" onClick={leave}>Keluar</button>
+        <button type="button" onClick={leave}><Icon name="lock" />Keluar</button>
       </nav>
       <main className="content">
         {!ready && <p role="status">Memuat…</p>}
@@ -79,9 +80,13 @@ export default function Shell({ children }: { children: ReactNode }) {
             <div className="who">
               <span><strong>{userId ? username ?? "Tanpa username" : guest!.name}</strong>{!userId && " (tamu)"}</span>
               <ul className="stats">
-                <li className="hearts"><span aria-hidden="true">♥</span> {hearts}/{MAX_HEARTS} nyawa{minutes !== null && <small> · +1 dalam {minutes} mnt</small>}</li>
-                {userId && stats && <li>Streak {stats.streak} hari{!stats.done_today && <small> · belum latihan hari ini</small>}</li>}
-                <li>{xp} XP{!userId && " sementara"}</li>
+                <li className="hearts"><Icon key={hearts} name="heart" /> {hearts}/{MAX_HEARTS} nyawa{minutes !== null && <small> · +1 dalam {minutes} mnt</small>}</li>
+                {userId && stats && (
+                  <li className={stats.done_today ? "streak lit" : "streak"}>
+                    <Icon name="flame" /> Streak {stats.streak} hari{!stats.done_today && <small> · belum latihan hari ini</small>}
+                  </li>
+                )}
+                <li className="xp"><Icon name="bolt" /> <CountUp value={xp} /> XP{!userId && " sementara"}</li>
               </ul>
             </div>
             {!userId && (

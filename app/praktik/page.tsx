@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { Confetti } from "@/components/fx";
 import Shell from "@/components/Shell";
 
 // Latihan bebas: kode dijalankan di browser, jadi sengaja tidak memberi XP.
@@ -55,14 +56,22 @@ export default function Praktik() {
       </div>
       <p>{task.brief}</p>
       <label htmlFor="code" className="muted">script.js</label>
-      <textarea id="code" className="editor" value={code} onChange={(e) => setCode(e.target.value)} spellCheck={false} autoCapitalize="off" autoCorrect="off" rows={9} />
+      <textarea id="code" className="editor" value={code} onChange={(e) => setCode(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !running) run(); }} spellCheck={false} autoCapitalize="off" autoCorrect="off" rows={9} />
       <button type="button" className="btn" onClick={run} disabled={running}>{running ? "Menjalankan…" : "Jalankan tes"}</button>
-      <div className="stack" role="status">
-        {typeof result === "string" && <p className="feedback bad">{result}</p>}
-        {Array.isArray(result) && result.map((r) => (
-          <p key={r.call} className={r.ok ? "feedback ok" : "feedback bad"}>{r.ok ? "Lolos" : "Gagal"}: {r.call} menghasilkan {r.text}</p>
+      <span className="muted shortcut"> atau tekan <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+      <div className="terminal" role="status">
+        <p className="muted">$ node tes.js</p>
+        {running && <p>Menjalankan tes…</p>}
+        {typeof result === "string" && <p className="bad">{result}</p>}
+        {Array.isArray(result) && result.map((r, i) => (
+          <p key={r.call} className={r.ok ? "ok" : "bad"} style={{ "--i": i } as CSSProperties}>{r.ok ? "Lolos" : "Gagal"}: {r.call} menghasilkan {r.text}</p>
         ))}
+        {Array.isArray(result) && (
+          <p style={{ "--i": result.length } as CSSProperties}>{result.filter((r) => r.ok).length}/{result.length} tes berhasil</p>
+        )}
       </div>
+      {Array.isArray(result) && result.every((r) => r.ok) && <Confetti />}
     </Shell>
   );
 }

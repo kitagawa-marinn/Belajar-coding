@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { Confetti, Ring } from "@/components/fx";
 import QuestionView from "@/components/QuestionView";
 import Shell from "@/components/Shell";
 import { useStore } from "@/lib/store";
@@ -39,7 +40,9 @@ function Exam({ slug }: { slug: string }) {
 
   if (result) {
     return (
-      <div className="card stack">
+      <div className="card stack finish">
+        {result.passed && <Confetti />}
+        <Ring percent={result.score} size={140} />
         <h1>Nilai kamu {result.score}</h1>
         <p>{result.passed ? "Lulus. Sertifikatmu bisa diterbitkan." : "Belum lulus, minimal 75. Pelajari lagi materinya, lalu coba lagi setelah 1 menit."}</p>
         <Link className="btn" href={result.passed ? `/sertifikat/${slug}` : `/camp/${slug}`}>{result.passed ? "Terbitkan sertifikat" : "Kembali ke materi"}</Link>
@@ -50,6 +53,8 @@ function Exam({ slug }: { slug: string }) {
   return (
     <div className="stack">
       <h1>Ujian akhir</h1>
+      <p className="muted">Terjawab {list.filter((q) => answers[q.id]?.length).length} dari {list.length}</p>
+      <progress value={list.filter((q) => answers[q.id]?.length).length} max={list.length || 1} aria-label="Soal terjawab" />
       {list.map((q) => (
         <QuestionView key={q.id} question={q} picked={answers[q.id] ?? []} onPick={(a) => setAnswers({ ...answers, [q.id]: a })} locked={busy} />
       ))}

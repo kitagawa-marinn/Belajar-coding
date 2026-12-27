@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Confetti, CountUp, Icon } from "@/components/fx";
 import QuestionView from "@/components/QuestionView";
 import Shell, { useHeartCountdown } from "@/components/Shell";
 import { loseGuestHeart, readGuest, useStore, writeGuest } from "@/lib/store";
@@ -20,15 +21,49 @@ function Lesson({ id }: { id: string }) {
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [score, setScore] = useState({ xp: 0, wrong: [] as string[] });
+  const actions = useRef<{ choose: (n: number) => void; enter: () => void }>({ choose: () => {}, enter: () => {} });
+
+  // Pintasan keyboard: angka untuk memilih, Enter untuk memeriksa atau lanjut.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (/^[1-9]$/.test(event.key)) return actions.current.choose(Number(event.key) - 1);
+      if (event.key !== "Enter") return;
+      const target = event.target as HTMLElement;
+      // Tombol dan tautan lain tetap bekerja seperti biasa. Pilihan yang sudah dipilih boleh langsung diperiksa.
+      if (target.closest("button, a") && !target.matches('.options button[aria-pressed="true"]')) return;
+      event.preventDefault();
+      actions.current.enter();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   if (!lesson) return <p>Materi tidak ditemukan. <Link href="/belajar">Kembali</Link></p>;
 
   if (index >= list.length) {
+    const inCamp = lessons.filter((l) => l.camp_id === lesson.camp_id);
+    const after = inCamp[inCamp.findIndex((l) => l.id === lesson.id) + 1];
+    const accuracy = Math.round(((list.length - score.wrong.length) / list.length) * 100);
+    actions.current = { choose: () => {}, enter: () => {} };
     return (
-      <div className="card stack">
+      <div className="card stack finish">
+        <Confetti />
+        <Icon name="trophy" />
         <h1>Materi selesai</h1>
         <p>Kamu menuntaskan {lesson.title}.</p>
-        <Link className="btn" href={`/camp/${lesson.camp_id}`}>Kembali ke camp</Link>
+        <ul className="tiles">
+          <li><strong>+<CountUp value={score.xp} fromZero /></strong><span>XP didapat</span></li>
+          <li><strong><CountUp value={accuracy} fromZero />%</strong><span>Benar sekali coba</span></li>
+          <li><strong>{list.length}</strong><span>Soal dikerjakan</span></li>
+        </ul>
+        {after && (after.kind === "lesson" || userId) && (
+          <Link className="btn" href={after.kind === "exam" ? `/ujian/${lesson.camp_id}` : `/latihan/${after.id}`}>
+            {after.kind === "exam" ? "Ikuti ujian akhir" : "Materi berikutnya"}
+          </Link>
+        )}
+        <Link href={`/camp/${lesson.camp_id}`}>Kembali ke camp</Link>
       </div>
     );
   }
@@ -37,6 +72,7 @@ function Lesson({ id }: { id: string }) {
   const costsHeart = !solved.has(question.id);
 
   if (hearts === 0 && costsHeart && !result) {
+    actions.current = { choose: () => {}, enter: () => {} };
     return (
       <div className="card stack">
         <h1>Nyawa habis</h1>
@@ -57,7 +93,13 @@ function Lesson({ id }: { id: string }) {
     setBusy(false);
     if (failed?.message.includes("nyawa")) return void refreshStats();
     if (failed || !row) return setError("Jawaban belum terkirim. Periksa koneksi lalu coba lagi.");
-    setResult({ ...row, cost: !row.correct && costsHeart });
+    // check_answer (tamu) tidak mengirim XP, jadi dihitung dengan aturan yang sama: 10 per soal baru.
+    const earned = row.correct ? row.xp_awarded ?? (costsHeart ? 10 : 0) : 0;
+    setResult({ ...row, xp_awarded: earned, cost: !row.correct && costsHeart });
+    setScore((s) => ({
+      xp: s.xp + earned,
+      wrong: row.correct || s.wrong.includes(question.id) ? s.wrong : [...s.wrong, question.id],
+    }));
     if (!userId) {
       const current = readGuest() ?? guest;
       if (current) {
@@ -80,16 +122,32 @@ function Lesson({ id }: { id: string }) {
     setPicked([]);
   }
 
+  actions.current = {
+    choose: (n) => {
+      const option = question.options[n];
+      if (question.type === "choice" && option && !busy && !result) setPicked([option]);
+    },
+    enter: () => {
+      if (result) void next();
+      else if (picked.length && !busy) void check();
+    },
+  };
+  const tone = result ? (result.correct ? "ok" : "bad") : undefined;
+
   return (
     <div className="stack">
-      <progress value={index} max={list.length} aria-label={`Soal ${index + 1} dari ${list.length}`} />
-      <p className="muted">{lesson.title} · soal {index + 1} dari {list.length}</p>
-      <QuestionView question={question} picked={picked} onPick={setPicked} locked={busy || result !== null} />
-      <div className={result ? (result.correct ? "feedback ok" : "feedback bad") : "feedback"} role="status">
+      <progress value={index + (result?.correct ? 1 : 0)} max={list.length} aria-label={`Soal ${index + 1} dari ${list.length}`} />
+      <p className="muted">
+        {lesson.title} · soal {index + 1} dari {list.length}
+        <span className="shortcut"> · tekan <kbd>Enter</kbd> untuk memeriksa</span>
+      </p>
+      <QuestionView key={question.id} question={question} picked={picked} onPick={setPicked} locked={busy || result !== null} tone={tone} shortcuts={question.type === "choice"} />
+      <div className={tone ? `feedback ${tone}` : "feedback"} role="status">
         {error || (result && (result.correct
           ? `Benar${result.xp_awarded ? `, +${result.xp_awarded} XP` : ""}. ${result.explanation ?? ""}`
           : result.cost ? "Belum tepat. Nyawamu berkurang satu." : "Belum tepat. Coba lagi."))}
       </div>
+      {result?.correct && !!result.xp_awarded && <span key={`xp-${question.id}`} className="xp-float" aria-hidden="true">+{result.xp_awarded} XP</span>}
       {result ? (
         <button type="button" className="btn" onClick={() => void next()}>{result.correct ? "Lanjut" : "Coba lagi"}</button>
       ) : (

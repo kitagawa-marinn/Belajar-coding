@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Icon } from "@/components/fx";
 import Shell from "@/components/Shell";
 import { useStore } from "@/lib/store";
 import { LEAGUES, supabase } from "@/lib/supabase";
@@ -24,16 +25,33 @@ function Board({ kind, me }: { kind: "liga" | "total"; me: string | null }) {
   if (failed) return <p>Peringkat belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</p>;
   if (!rows) return <p role="status">Memuat peringkat…</p>;
   if (!rows.length) return <p>{kind === "liga" ? "Belum ada XP di liga ini minggu ini. Jadilah yang pertama." : "Belum ada yang masuk peringkat."}</p>;
+  // Tiga besar tampil sebagai podium bila pesertanya sudah cukup.
+  const top = rows.length >= 3 ? rows.slice(0, 3) : [];
   return (
-    <ol className="card list">
-      {rows.map((r) => (
-        <li key={r.username} className={r.username === me ? "me" : undefined}>
-          <span className="dot">{r.rank}</span>
-          <span className="grow"><strong>{r.username}</strong></span>
-          <strong>{r.xp} XP</strong>
-        </li>
-      ))}
-    </ol>
+    <>
+      {top.length > 0 && (
+        <ol className="podium">
+          {top.map((r) => (
+            <li key={r.username} className={r.username === me ? "me" : undefined}>
+              <Icon name="trophy" />
+              <strong style={{ display: "block" }}>{r.username}</strong>
+              <span>Peringkat {r.rank} · {r.xp} XP</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {rows.length > top.length && (
+        <ol className="card list">
+          {rows.slice(top.length).map((r, i) => (
+            <li key={r.username} className={r.username === me ? "me" : undefined} style={{ "--i": Math.min(i, 12) } as CSSProperties}>
+              <span className="dot">{r.rank}</span>
+              <span className="grow"><strong>{r.username}</strong></span>
+              <strong>{r.xp} XP</strong>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
   );
 }
 
@@ -52,6 +70,13 @@ function Ranking() {
       {kind === "liga" && !userId && <p>Liga hanya untuk akun terdaftar. <Link href="/?daftar=1">Daftar</Link> untuk ikut.</p>}
       {kind === "liga" && userId && stats && (
         <>
+          <ul className="tiers" aria-label="Tingkatan liga">
+            {LEAGUES.map((name, i) => (
+              <li key={name} className={i === stats.league - 1 ? "now" : undefined} aria-current={i === stats.league - 1 ? "true" : undefined}>
+                <Icon name={i <= stats.league - 1 ? "trophy" : "lock"} />{name}
+              </li>
+            ))}
+          </ul>
           <h2>Liga {LEAGUES[stats.league - 1]} · XP minggu ini: {stats.weekly_xp}</h2>
           <p className="muted">
             Minggu berakhir Senin pukul 00.00 WIB. Tiga besar dengan minimal 50 XP naik liga. Turun satu liga bila seminggu penuh tanpa XP.

@@ -147,7 +147,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refreshStats = useCallback(async (xp?: number) => {
     const session = await supabase.auth.getSession();
     if (!session.data.session) {
-      setState((s) => ({ ...s, guest: readGuest() ?? s.guest }));
+      const guest = readGuest();
+      if (guest) setState((s) => ({ ...s, guest, xp: Object.keys(guest.solved).length * 10 }));
       return;
     }
     const { data } = await supabase.rpc("my_stats");

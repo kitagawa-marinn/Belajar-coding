@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { TypingCode } from "@/components/fx";
 import { Logo } from "@/components/Shell";
 import { useStore, writeGuest } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
@@ -170,7 +171,7 @@ export default function LoginPage() {
         </ul>
         <figure className="code-card">
           <figcaption><span aria-hidden="true" className="dots"><i /><i /><i /></span> pelajar.js</figcaption>
-          <pre><code><b>const</b> pelajar = {"{"}{"\n"}  nama: <s>&quot;kamu&quot;</s>,{"\n"}  target: <s>&quot;jago ngoding&quot;</s>,{"\n"}{"}"};</code></pre>
+          <TypingCode />
         </figure>
       </div>
     </div>
