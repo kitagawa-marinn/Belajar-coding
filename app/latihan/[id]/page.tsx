@@ -4,14 +4,15 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import QuestionView from "@/components/QuestionView";
-import Shell from "@/components/Shell";
-import { readGuest, useStore, writeGuest } from "@/lib/store";
+import Shell, { useHeartCountdown } from "@/components/Shell";
+import { loseGuestHeart, readGuest, useStore, writeGuest } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
-type Result = { correct: boolean; explanation: string | null; xp_awarded?: number };
+type Result = { correct: boolean; explanation: string | null; xp_awarded?: number; total_xp?: number; cost?: boolean };
 
 function Lesson({ id }: { id: string }) {
-  const { questions, lessons, userId, guest, refresh } = useStore();
+  const { questions, lessons, userId, guest, solved, hearts, refresh, refreshStats } = useStore();
+  const minutes = useHeartCountdown();
   const lesson = lessons.find((l) => l.id === id && l.kind === "lesson");
   const list = questions.filter((q) => q.lesson_id === id);
   const [index, setIndex] = useState(0);
@@ -32,6 +33,19 @@ function Lesson({ id }: { id: string }) {
     );
   }
   const question = list[index];
+  // Soal yang sudah pernah benar boleh diulang tanpa memakai nyawa.
+  const costsHeart = !solved.has(question.id);
+
+  if (hearts === 0 && costsHeart && !result) {
+    return (
+      <div className="card stack">
+        <h1>Nyawa habis</h1>
+        <p>Satu nyawa pulih setiap 30 menit{minutes !== null && `, berikutnya dalam ${minutes} menit`}. Sambil menunggu, kamu bisa berlatih di Praktik.</p>
+        <Link className="btn" href="/praktik">Buka Praktik</Link>
+        <Link href={`/camp/${lesson.camp_id}`}>Kembali ke camp</Link>
+      </div>
+    );
+  }
 
   async function check() {
     setBusy(true);
@@ -41,12 +55,17 @@ function Lesson({ id }: { id: string }) {
       .rpc(userId ? "submit_answer" : "check_answer", { p_question: question.id, p_answer: answer });
     const row = (data as Result[] | null)?.[0];
     setBusy(false);
+    if (failed?.message.includes("nyawa")) return void refreshStats();
     if (failed || !row) return setError("Jawaban belum terkirim. Periksa koneksi lalu coba lagi.");
-    setResult(row);
-    if (row.correct && !userId) {
+    setResult({ ...row, cost: !row.correct && costsHeart });
+    if (!userId) {
       const current = readGuest() ?? guest;
-      if (current) writeGuest({ ...current, solved: { ...current.solved, [question.id]: answer } });
+      if (current) {
+        if (row.correct) writeGuest({ ...current, solved: { ...current.solved, [question.id]: answer } });
+        else if (costsHeart) writeGuest(loseGuestHeart(current));
+      }
     }
+    await refreshStats(row.total_xp);
   }
 
   async function next() {
@@ -69,7 +88,7 @@ function Lesson({ id }: { id: string }) {
       <div className={result ? (result.correct ? "feedback ok" : "feedback bad") : "feedback"} role="status">
         {error || (result && (result.correct
           ? `Benar${result.xp_awarded ? `, +${result.xp_awarded} XP` : ""}. ${result.explanation ?? ""}`
-          : "Belum tepat. Coba lagi."))}
+          : result.cost ? "Belum tepat. Nyawamu berkurang satu." : "Belum tepat. Coba lagi."))}
       </div>
       {result ? (
         <button type="button" className="btn" onClick={() => void next()}>{result.correct ? "Lanjut" : "Coba lagi"}</button>

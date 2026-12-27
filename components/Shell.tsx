@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
-import { useStore, writeGuest } from "@/lib/store";
+import { useEffect, useState, type ReactNode } from "react";
+import { MAX_HEARTS, useStore, writeGuest } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
 export function Logo() {
@@ -14,6 +14,22 @@ export function Logo() {
   );
 }
 
+// Sisa menit sampai satu nyawa pulih. Diperbarui tiap 15 detik selama nyawa belum penuh.
+export function useHeartCountdown() {
+  const { nextHeartAt, refreshStats } = useStore();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!nextHeartAt) return;
+    setNow(Date.now());
+    const timer = setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() >= nextHeartAt) void refreshStats();
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [nextHeartAt, refreshStats]);
+  return nextHeartAt ? Math.max(1, Math.ceil((nextHeartAt - now) / 60000)) : null;
+}
+
 const links = [
   ["/belajar", "Belajar"],
   ["/praktik", "Praktik"],
@@ -21,7 +37,8 @@ const links = [
 ] as const;
 
 export default function Shell({ children }: { children: ReactNode }) {
-  const { ready, failed, userId, username, guest, xp, refresh } = useStore();
+  const { ready, failed, userId, username, guest, xp, hearts, stats, refresh } = useStore();
+  const minutes = useHeartCountdown();
   const path = usePathname();
   const router = useRouter();
 
@@ -61,7 +78,11 @@ export default function Shell({ children }: { children: ReactNode }) {
           <>
             <div className="who">
               <span><strong>{userId ? username ?? "Tanpa username" : guest!.name}</strong>{!userId && " (tamu)"}</span>
-              <span>{xp} XP{!userId && " sementara"}</span>
+              <ul className="stats">
+                <li className="hearts"><span aria-hidden="true">♥</span> {hearts}/{MAX_HEARTS} nyawa{minutes !== null && <small> · +1 dalam {minutes} mnt</small>}</li>
+                {userId && stats && <li>Streak {stats.streak} hari{!stats.done_today && <small> · belum latihan hari ini</small>}</li>}
+                <li>{xp} XP{!userId && " sementara"}</li>
+              </ul>
             </div>
             {!userId && (
               <p className="notice">

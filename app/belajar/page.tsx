@@ -28,10 +28,14 @@ export default function Belajar() {
           );
         })}
       </div>
-      <h2>Segera hadir</h2>
-      <ul className="badges soon">
-        {soon.map((c) => <li key={c.id}>{c.name}</li>)}
-      </ul>
+      {soon.length > 0 && (
+        <>
+          <h2>Segera hadir</h2>
+          <ul className="badges soon">
+            {soon.map((c) => <li key={c.id}>{c.name}</li>)}
+          </ul>
+        </>
+      )}
     </Shell>
   );
 }

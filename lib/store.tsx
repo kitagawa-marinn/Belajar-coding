@@ -1,10 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { supabase, type Camp, type Certificate, type Lesson, type Question } from "./supabase";
+import { supabase, type Camp, type Certificate, type Lesson, type Question, type Stats } from "./supabase";
 
 // Data tamu hanya cache di browser. Untuk akun, database adalah sumber utamanya.
-export type Guest = { name: string; solved: Record<string, string> };
+export type Guest = { name: string; solved: Record<string, string>; hearts?: number; heartsAt?: number };
 const GUEST_KEY = "kodekuy_tamu";
 
 export function readGuest(): Guest | null {
@@ -26,6 +26,23 @@ export function writeGuest(guest: Guest | null) {
   }
 }
 
+export const MAX_HEARTS = 5;
+const REGEN_MS = 30 * 60 * 1000;
+
+// Nyawa tamu dihitung di browser dengan aturan yang sama dengan server.
+function guestHearts(guest: Guest | null, now = Date.now()) {
+  const since = guest?.heartsAt ?? now;
+  const step = Math.floor((now - since) / REGEN_MS);
+  const hearts = Math.min(MAX_HEARTS, (guest?.hearts ?? MAX_HEARTS) + step);
+  return { hearts, since: since + step * REGEN_MS };
+}
+
+export function loseGuestHeart(guest: Guest): Guest {
+  const now = Date.now();
+  const { hearts, since } = guestHearts(guest, now);
+  return { ...guest, hearts: Math.max(0, hearts - 1), heartsAt: hearts === MAX_HEARTS ? now : since };
+}
+
 type State = {
   ready: boolean;
   failed: boolean;
@@ -39,14 +56,22 @@ type State = {
   done: Set<string>;
   solved: Set<string>;
   certificates: Certificate[];
+  stats: Stats | null;
 };
 
 const empty: State = {
   ready: false, failed: false, userId: null, username: null, guest: null, xp: 0,
-  camps: [], lessons: [], questions: [], done: new Set(), solved: new Set(), certificates: [],
+  camps: [], lessons: [], questions: [], done: new Set(), solved: new Set(), certificates: [], stats: null,
 };
 
-const Ctx = createContext<State & { refresh: () => Promise<void> }>({ ...empty, refresh: async () => {} });
+type Value = State & {
+  hearts: number;
+  nextHeartAt: number | null;
+  refresh: () => Promise<void>;
+  refreshStats: (xp?: number) => Promise<void>;
+};
+
+const Ctx = createContext<Value>({ ...empty, hearts: MAX_HEARTS, nextHeartAt: null, refresh: async () => {}, refreshStats: async () => {} });
 export const useStore = () => useContext(Ctx);
 
 // Kirim ulang jawaban tamu setelah punya akun. Server memeriksa tiap jawaban lagi.
@@ -87,13 +112,14 @@ async function load(): Promise<State> {
   const guest = readGuest();
   if (guest) await syncGuest(guest);
 
-  const [profile, lessonRows, questionRows, certificates] = await Promise.all([
+  const [profile, lessonRows, questionRows, certificates, stats] = await Promise.all([
     supabase.from("profiles").select("username,total_xp").eq("id", userId).maybeSingle(),
     supabase.from("lesson_progress").select("lesson_id").eq("completed", true),
     supabase.from("question_progress").select("question_id").not("solved_at", "is", null),
     supabase.from("certificates").select("camp_id,number,full_name,issued_at"),
+    supabase.rpc("my_stats"),
   ]);
-  if (profile.error || lessonRows.error || questionRows.error || certificates.error) return { ...base, failed: true };
+  if (profile.error || lessonRows.error || questionRows.error || certificates.error || stats.error) return { ...base, failed: true };
 
   return {
     ...base,
@@ -103,6 +129,7 @@ async function load(): Promise<State> {
     done: new Set((lessonRows.data ?? []).map((r) => r.lesson_id as string)),
     solved: new Set((questionRows.data ?? []).map((r) => r.question_id as string)),
     certificates: (certificates.data ?? []) as Certificate[],
+    stats: (stats.data as Stats[] | null)?.[0] ?? null,
   };
 }
 
@@ -116,6 +143,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  // Perbarui nyawa, streak, liga, dan XP tanpa memuat ulang semua materi.
+  const refreshStats = useCallback(async (xp?: number) => {
+    const session = await supabase.auth.getSession();
+    if (!session.data.session) {
+      setState((s) => ({ ...s, guest: readGuest() ?? s.guest }));
+      return;
+    }
+    const { data } = await supabase.rpc("my_stats");
+    setState((s) => ({ ...s, stats: (data as Stats[] | null)?.[0] ?? s.stats, xp: xp ?? s.xp }));
+  }, []);
+
   useEffect(() => {
     void refresh();
     const { data } = supabase.auth.onAuthStateChange((event) => {
@@ -125,5 +163,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, [refresh]);
 
-  return <Ctx.Provider value={{ ...state, refresh }}>{children}</Ctx.Provider>;
+  const local = guestHearts(state.guest);
+  const hearts = state.userId ? state.stats?.hearts ?? MAX_HEARTS : local.hearts;
+  const nextHeartAt = hearts >= MAX_HEARTS ? null
+    : state.userId ? (state.stats?.next_heart_at ? Date.parse(state.stats.next_heart_at) : null)
+    : local.since + REGEN_MS;
+
+  return <Ctx.Provider value={{ ...state, hearts, nextHeartAt, refresh, refreshStats }}>{children}</Ctx.Provider>;
 }

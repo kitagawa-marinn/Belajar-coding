@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Logo } from "@/components/Shell";
 import { useStore, writeGuest } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
-type Mode = "masuk" | "daftar" | "tamu";
+type Mode = "masuk" | "daftar" | "tamu" | "lupa";
 type Field = "username" | "email" | "password";
 
 const USERNAME = /^[A-Za-z0-9_]{3,20}$/;
@@ -19,7 +19,7 @@ function authMessage(code: string | undefined) {
     case "user_already_exists": return "Email ini sudah terdaftar. Pilih Masuk.";
     case "weak_password": return "Password terlalu lemah. Pakai minimal 8 karakter.";
     case "over_email_send_rate_limit":
-    case "email_address_not_authorized": return "Pendaftaran belum bisa mengirim email. Coba lagi nanti atau masuk sebagai tamu.";
+    case "email_address_not_authorized": return "Email belum bisa dikirim saat ini. Coba lagi nanti.";
     default: return "Belum berhasil. Periksa koneksi lalu coba lagi.";
   }
 }
@@ -40,7 +40,7 @@ export default function LoginPage() {
     if (ready && userId) router.replace("/belajar");
   }, [ready, userId, router]);
 
-  const fields: Field[] = mode === "masuk" ? ["email", "password"] : mode === "daftar" ? ["username", "email", "password"] : ["username"];
+  const fields: Field[] = mode === "lupa" ? ["email"] : mode === "masuk" ? ["email", "password"] : mode === "daftar" ? ["username", "email", "password"] : ["username"];
   const empty = fields.some((f) => !values[f].trim());
   const available = camps.filter((c) => c.is_available).length;
 
@@ -63,10 +63,14 @@ export default function LoginPage() {
     setBusy(true);
     try {
       if (mode === "tamu") {
-        writeGuest({ name: values.username, solved: guest?.solved ?? {} });
+        writeGuest({ ...guest, name: values.username, solved: guest?.solved ?? {} });
         await refresh();
         router.push("/belajar");
         return;
+      }
+      if (mode === "lupa") {
+        const { error } = await supabase.auth.resetPasswordForEmail(values.email, { redirectTo: `${window.location.origin}/reset-password` });
+        return setMessage(error ? authMessage(error.code) : "Jika email itu terdaftar, tautan reset sudah dikirim. Cek juga folder spam.");
       }
       if (mode === "masuk") {
         const { error } = await supabase.auth.signInWithPassword({ email: values.email, password: values.password });
@@ -90,7 +94,7 @@ export default function LoginPage() {
     }
   }
 
-  function input(field: Field, label: string, type: string, autoComplete: string, placeholder: string, hint: string) {
+  function input(field: Field, label: string, type: string, autoComplete: string, placeholder: string, hint: ReactNode) {
     return (
       <div className="field">
         <label htmlFor={field}>{label}</label>
@@ -114,7 +118,12 @@ export default function LoginPage() {
     );
   }
 
-  const label = mode === "masuk" ? "Masuk" : mode === "daftar" ? "Buat akun" : "Coba sebagai tamu";
+  const label = mode === "masuk" ? "Masuk" : mode === "daftar" ? "Buat akun" : mode === "tamu" ? "Coba sebagai tamu" : "Kirim tautan reset";
+  function switchTo(next: Mode) {
+    setMode(next);
+    setErrors({});
+    setMessage("");
+  }
 
   return (
     <div className="login">
@@ -127,23 +136,27 @@ export default function LoginPage() {
         <div className="form-box">
           <div className="tabs" role="group" aria-label="Cara masuk">
             {(["masuk", "daftar", "tamu"] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setErrors({}); setMessage(""); }}>
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => switchTo(m)}>
                 {m === "masuk" ? "Masuk" : m === "daftar" ? "Daftar" : "Tamu"}
               </button>
             ))}
           </div>
           <p className="muted">
-            {mode === "tamu"
+            {mode === "lupa"
+              ? "Masukkan email akunmu. Kami kirim tautan untuk membuat password baru."
+              : mode === "tamu"
               ? "Progres tamu hanya tersimpan sementara di browser ini. Hilang jika data browser dihapus."
               : "Progres akun tersimpan di server, jadi bisa dilanjutkan dari perangkat lain."}
           </p>
           <form onSubmit={submit} noValidate>
-            {mode !== "masuk" && input("username", "Username", "text", "username", "contoh: budi_dev", "Jangan pakai nama lengkap asli. Username tampil di peringkat.")}
+            {(mode === "daftar" || mode === "tamu") && input("username", "Username", "text", "username", "contoh: budi_dev", "Jangan pakai nama lengkap asli. Username tampil di peringkat.")}
             {mode !== "tamu" && input("email", "Email", "email", "email", "nama@email.com", "Hanya untuk masuk, tidak ditampilkan.")}
-            {mode !== "tamu" && input("password", "Password", "password", mode === "daftar" ? "new-password" : "current-password", "", mode === "daftar" ? "Minimal 8 karakter." : " ")}
+            {(mode === "masuk" || mode === "daftar") && input("password", "Password", "password", mode === "daftar" ? "new-password" : "current-password", "",
+              mode === "daftar" ? "Minimal 8 karakter." : <button type="button" className="link" onClick={() => switchTo("lupa")}>Lupa password?</button>)}
             <button type="submit" className="btn wide" disabled={empty || busy}>{busy ? "Memproses…" : label}</button>
             <p className="note" style={{ visibility: empty ? "visible" : "hidden" }}>Isi semua kolom untuk mengaktifkan tombol.</p>
           </form>
+          {mode === "lupa" && <button type="button" className="link" onClick={() => switchTo("masuk")}>Kembali ke Masuk</button>}
           <p className="form-message" role="status">{message}</p>
         </div>
       </main>
@@ -151,7 +164,7 @@ export default function LoginPage() {
       <div className="l-extra">
         <p className="lead">Materi bertahap, latihan singkat, dan praktik menulis kode di browser.</p>
         <ul className="badges">
-          <li>{available ? `${available} camp tersedia` : "HTML sampai SQL"}</li>
+          <li>{available ? `${available} camp tersedia` : "Banyak bahasa"}</li>
           <li>Gratis</li>
           <li>Tanpa install</li>
         </ul>

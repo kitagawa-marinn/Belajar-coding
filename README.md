@@ -1,6 +1,6 @@
 # KodeKuy
 
-Website belajar pemrograman: latihan singkat, ujian akhir, sertifikat, dan peringkat.
+Website belajar pemrograman: 17 camp, latihan singkat, ujian akhir, sertifikat, nyawa, streak, liga mingguan, dan peringkat.
 Dibuat dengan Next.js dan Supabase.
 
 Situs: https://belajar-coding-coral.vercel.app
@@ -22,7 +22,7 @@ Jangan pernah memakai secret key atau service_role key. Aplikasi tidak memerluka
 
 ## Database
 
-Skema, RLS, dan fungsi ada di `supabase/migrations/`.
+Skema, RLS, dan fungsi ada di `supabase/migrations/` (jalankan berurutan).
 Data soal beserta kunci jawaban **sengaja tidak disimpan di repositori ini** (file `supabase/seed*` diabaikan git),
 karena repositori publik akan membocorkan jawaban.
 
@@ -31,7 +31,19 @@ karena repositori publik akan membocorkan jawaban.
 Authentication → Sign In / Providers → Email → matikan **Confirm email**, atau pasang SMTP sendiri.
 Email bawaan Supabase hanya terkirim ke anggota tim proyek, jadi tanpa langkah ini orang lain tidak bisa mendaftar.
 
-Setelah punya alamat Vercel, isi Authentication → URL Configuration → Site URL dengan alamat tersebut.
+Di Authentication → URL Configuration:
+
+- Site URL: alamat situs.
+- Redirect URLs: tambahkan `<alamat situs>/reset-password` (dipakai lupa password).
+
+Lupa password mengirim email, jadi untuk pengguna di luar tim proyek tetap perlu SMTP sendiri.
+
+## Aturan permainan
+
+- Nyawa: maksimal 5, berkurang 1 tiap jawaban salah pada soal yang belum selesai, pulih 1 tiap 30 menit. Ujian akhir dan Praktik tidak memakai nyawa.
+- Streak: hari berturut-turut (WIB) dengan minimal satu jawaban benar. Hanya untuk akun.
+- Liga: Perunggu, Perak, Emas, Berlian. Minggu mulai Senin 00.00 WIB. Tiga besar dengan minimal 50 XP naik; seminggu penuh tanpa XP turun satu tingkat.
+- Nyawa tamu dihitung di browser, jadi bisa direset dengan menghapus data browser.
 
 ## Keamanan
 

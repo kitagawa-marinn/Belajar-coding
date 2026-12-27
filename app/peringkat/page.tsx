@@ -1,42 +1,68 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { useStore } from "@/lib/store";
-import { supabase } from "@/lib/supabase";
+import { LEAGUES, supabase } from "@/lib/supabase";
 
-type Row = { rank: number; username: string; total_xp: number };
+type Row = { rank: number; username: string; xp: number };
 
-export default function Peringkat() {
-  const { username } = useStore();
+function Board({ kind, me }: { kind: "liga" | "total"; me: string | null }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    void supabase.rpc("leaderboard", { p_limit: 50 }).then(({ data, error }) => {
-      if (error) setFailed(true);
-      else setRows(data as Row[]);
+    const request = kind === "liga" ? supabase.rpc("league_board") : supabase.rpc("leaderboard", { p_limit: 50 });
+    void request.then(({ data, error }) => {
+      if (error) return setFailed(true);
+      setRows((data as { rank: number; username: string; xp?: number; total_xp?: number }[])
+        .map((r) => ({ rank: r.rank, username: r.username, xp: r.xp ?? r.total_xp ?? 0 })));
     });
-  }, []);
+  }, [kind]);
+
+  if (failed) return <p>Peringkat belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</p>;
+  if (!rows) return <p role="status">Memuat peringkat…</p>;
+  if (!rows.length) return <p>{kind === "liga" ? "Belum ada XP di liga ini minggu ini. Jadilah yang pertama." : "Belum ada yang masuk peringkat."}</p>;
+  return (
+    <ol className="card list">
+      {rows.map((r) => (
+        <li key={r.username} className={r.username === me ? "me" : undefined}>
+          <span className="dot">{r.rank}</span>
+          <span className="grow"><strong>{r.username}</strong></span>
+          <strong>{r.xp} XP</strong>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Ranking() {
+  const { userId, username, stats } = useStore();
+  const [kind, setKind] = useState<"liga" | "total">("liga");
 
   return (
-    <Shell>
-      <h1>Peringkat 50 besar</h1>
-      <p className="muted">Hanya username dan XP yang ditampilkan.</p>
-      {failed && <p>Peringkat belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</p>}
-      {!failed && !rows && <p role="status">Memuat peringkat…</p>}
-      {rows && rows.length === 0 && <p>Belum ada yang masuk peringkat. Selesaikan satu latihan dengan akunmu.</p>}
-      {rows && rows.length > 0 && (
-        <ol className="card list">
-          {rows.map((r) => (
-            <li key={r.username} className={r.username === username ? "me" : undefined}>
-              <span className="dot">{r.rank}</span>
-              <span className="grow"><strong>{r.username}</strong></span>
-              <strong>{r.total_xp} XP</strong>
-            </li>
-          ))}
-        </ol>
+    <>
+      <h1>Peringkat</h1>
+      <div className="tabs" role="group" aria-label="Jenis peringkat">
+        <button type="button" aria-pressed={kind === "liga"} onClick={() => setKind("liga")}>Liga minggu ini</button>
+        <button type="button" aria-pressed={kind === "total"} onClick={() => setKind("total")}>Sepanjang masa</button>
+      </div>
+      {kind === "total" && <><p className="muted">50 besar. Hanya username dan XP yang ditampilkan.</p><Board key="total" kind="total" me={username} /></>}
+      {kind === "liga" && !userId && <p>Liga hanya untuk akun terdaftar. <Link href="/?daftar=1">Daftar</Link> untuk ikut.</p>}
+      {kind === "liga" && userId && stats && (
+        <>
+          <h2>Liga {LEAGUES[stats.league - 1]} · XP minggu ini: {stats.weekly_xp}</h2>
+          <p className="muted">
+            Minggu berakhir Senin pukul 00.00 WIB. Tiga besar dengan minimal 50 XP naik liga. Turun satu liga bila seminggu penuh tanpa XP.
+          </p>
+          <Board key="liga" kind="liga" me={username} />
+        </>
       )}
-    </Shell>
+    </>
   );
+}
+
+export default function Peringkat() {
+  return <Shell><Ranking /></Shell>;
 }
