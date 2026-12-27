@@ -45,6 +45,18 @@ Lupa password mengirim email, jadi untuk pengguna di luar tim proyek tetap perlu
 - Liga: Perunggu, Perak, Emas, Berlian. Minggu mulai Senin 00.00 WIB. Tiga besar dengan minimal 50 XP naik; seminggu penuh tanpa XP turun satu tingkat.
 - Nyawa tamu dihitung di browser, jadi bisa direset dengan menghapus data browser.
 
+## Admin
+
+Halaman `/admin` (menunya hanya muncul untuk admin) berisi daftar pengguna dan progresnya, isi ulang nyawa, reset XP, serta tambah, ubah, dan hapus materi dan soal. Email pengguna tidak ditampilkan.
+
+Jalankan `supabase/migrations/0003_admin.sql`, daftarkan akun lewat situs, lalu jadikan admin dari SQL Editor:
+
+```sql
+insert into private.admins (user_id) select id from auth.users where email = '<email akun>';
+```
+
+Hak admin diperiksa server pada tiap aksi. Materi tanpa soal disembunyikan dari pelajar. Reset XP tidak menghapus progres, jadi soal yang sudah benar tidak memberi XP lagi.
+
 ## Keamanan
 
 - RLS aktif di semua tabel; pengguna hanya membaca datanya sendiri.

@@ -57,11 +57,12 @@ type State = {
   solved: Set<string>;
   certificates: Certificate[];
   stats: Stats | null;
+  isAdmin: boolean;
 };
 
 const empty: State = {
   ready: false, failed: false, userId: null, username: null, guest: null, xp: 0,
-  camps: [], lessons: [], questions: [], done: new Set(), solved: new Set(), certificates: [], stats: null,
+  camps: [], lessons: [], questions: [], done: new Set(), solved: new Set(), certificates: [], stats: null, isAdmin: false,
 };
 
 type Value = State & {
@@ -75,8 +76,9 @@ const Ctx = createContext<Value>({ ...empty, hearts: MAX_HEARTS, nextHeartAt: nu
 export const useStore = () => useContext(Ctx);
 
 // Kirim ulang jawaban tamu setelah punya akun. Server memeriksa tiap jawaban lagi.
-async function syncGuest(guest: Guest) {
+async function syncGuest(guest: Guest, known: Set<string>) {
   for (const [question, answer] of Object.entries(guest.solved)) {
+    if (!known.has(question)) continue;
     const { error } = await supabase.rpc("submit_answer", { p_question: question, p_answer: answer });
     if (error) return;
   }
@@ -92,15 +94,19 @@ async function load(): Promise<State> {
   ]);
   if (camps.error || lessons.error || questions.error) return { ...empty, ready: true, failed: true };
 
+  const allQuestions = questions.data as Question[];
+  // Materi yang belum punya soal disembunyikan dari pelajar.
+  const filled = new Set(allQuestions.map((q) => q.lesson_id));
   const base: State = {
     ...empty, ready: true,
-    camps: camps.data as Camp[], lessons: lessons.data as Lesson[], questions: questions.data as Question[],
+    camps: camps.data as Camp[], lessons: (lessons.data as Lesson[]).filter((l) => filled.has(l.id)), questions: allQuestions,
   };
+  const known = new Set(allQuestions.map((q) => q.id));
   const userId = session.data.session?.user.id ?? null;
 
   if (!userId) {
     const guest = readGuest();
-    const solved = new Set(Object.keys(guest?.solved ?? {}));
+    const solved = new Set(Object.keys(guest?.solved ?? {}).filter((id) => known.has(id)));
     const done = new Set(
       base.lessons
         .filter((l) => l.kind === "lesson" && base.questions.filter((q) => q.lesson_id === l.id).every((q) => solved.has(q.id)))
@@ -110,14 +116,15 @@ async function load(): Promise<State> {
   }
 
   const guest = readGuest();
-  if (guest) await syncGuest(guest);
+  if (guest) await syncGuest(guest, known);
 
-  const [profile, lessonRows, questionRows, certificates, stats] = await Promise.all([
+  const [profile, lessonRows, questionRows, certificates, stats, admin] = await Promise.all([
     supabase.from("profiles").select("username,total_xp").eq("id", userId).maybeSingle(),
     supabase.from("lesson_progress").select("lesson_id").eq("completed", true),
     supabase.from("question_progress").select("question_id").not("solved_at", "is", null),
     supabase.from("certificates").select("camp_id,number,full_name,issued_at"),
     supabase.rpc("my_stats"),
+    supabase.rpc("is_admin"),
   ]);
   if (profile.error || lessonRows.error || questionRows.error || certificates.error || stats.error) return { ...base, failed: true };
 
@@ -130,6 +137,7 @@ async function load(): Promise<State> {
     solved: new Set((questionRows.data ?? []).map((r) => r.question_id as string)),
     certificates: (certificates.data ?? []) as Certificate[],
     stats: (stats.data as Stats[] | null)?.[0] ?? null,
+    isAdmin: admin.data === true,
   };
 }
 
@@ -148,7 +156,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const session = await supabase.auth.getSession();
     if (!session.data.session) {
       const guest = readGuest();
-      if (guest) setState((s) => ({ ...s, guest, xp: Object.keys(guest.solved).length * 10 }));
+      if (guest) setState((s) => ({ ...s, guest, xp: s.questions.filter((q) => q.id in guest.solved).length * 10 }));
       return;
     }
     const { data } = await supabase.rpc("my_stats");

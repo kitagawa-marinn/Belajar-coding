@@ -38,7 +38,7 @@ const links = [
 ] as const;
 
 export default function Shell({ children }: { children: ReactNode }) {
-  const { ready, failed, userId, username, guest, xp, hearts, stats, refresh } = useStore();
+  const { ready, failed, userId, username, guest, xp, hearts, stats, isAdmin, refresh } = useStore();
   const minutes = useHeartCountdown();
   const path = usePathname();
   const router = useRouter();
@@ -64,6 +64,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         {links.map(([href, label, icon]) => (
           <Link key={href} href={href} aria-current={path.startsWith(href) ? "page" : undefined}><Icon name={icon} />{label}</Link>
         ))}
+        {isAdmin && <Link href="/admin" aria-current={path.startsWith("/admin") ? "page" : undefined}><Icon name="star" />Admin</Link>}
         <button type="button" onClick={leave}><Icon name="lock" />Keluar</button>
       </nav>
       <main className="content">
