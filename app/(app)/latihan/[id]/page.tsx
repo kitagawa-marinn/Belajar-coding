@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Confetti, CountUp, Icon } from "@/components/fx";
 import QuestionView from "@/components/QuestionView";
-import Shell, { useHeartCountdown } from "@/components/Shell";
+import { useHeartCountdown } from "@/components/Shell";
 import { loseGuestHeart, readGuest, useStore, writeGuest } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
@@ -159,5 +159,5 @@ function Lesson({ id }: { id: string }) {
 
 export default function LatihanPage() {
   const { id } = useParams<{ id: string }>();
-  return <Shell><Lesson key={id} id={id} /></Shell>;
+  return <Lesson key={id} id={id} />;
 }

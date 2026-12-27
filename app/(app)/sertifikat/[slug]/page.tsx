@@ -59,5 +59,5 @@ function Certificate({ slug }: { slug: string }) {
 
 export default function SertifikatPage() {
   const { slug } = useParams<{ slug: string }>();
-  return <Shell><Certificate key={slug} slug={slug} /></Shell>;
+  return <Certificate key={slug} slug={slug} />;
 }

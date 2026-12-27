@@ -2,7 +2,6 @@
 
 import { useState, type CSSProperties } from "react";
 import { Confetti } from "@/components/fx";
-import Shell from "@/components/Shell";
 
 // Latihan bebas: kode dijalankan di browser, jadi sengaja tidak memberi XP.
 const tasks = [
@@ -47,7 +46,7 @@ export default function Praktik() {
   }
 
   return (
-    <Shell>
+    <>
       <h1>Praktik JavaScript</h1>
       <div className="tabs" role="group" aria-label="Pilih tantangan">
         {tasks.map((t, i) => (
@@ -72,6 +71,6 @@ export default function Praktik() {
         )}
       </div>
       {Array.isArray(result) && result.every((r) => r.ok) && <Confetti />}
-    </Shell>
+    </>
   );
 }

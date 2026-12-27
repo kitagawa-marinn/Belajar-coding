@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { CSSProperties } from "react";
 import { Icon, Ring } from "@/components/fx";
-import Shell from "@/components/Shell";
 import { useStore } from "@/lib/store";
 
 export default function CampPage() {
@@ -19,7 +18,7 @@ export default function CampPage() {
   const total = questions.filter((q) => material.some((l) => l.id === q.lesson_id)).length;
 
   return (
-    <Shell>
+    <>
       {!camp ? (
         <p>Camp ini belum tersedia. <Link href="/belajar">Lihat camp lain</Link>.</p>
       ) : (
@@ -76,6 +75,6 @@ export default function CampPage() {
           {complete && <Link className="btn" href={`/sertifikat/${camp.id}`}>Lihat sertifikat</Link>}
         </>
       )}
-    </Shell>
+    </>
   );
 }

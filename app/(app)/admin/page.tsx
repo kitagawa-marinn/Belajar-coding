@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import Shell from "@/components/Shell";
 import { useStore } from "@/lib/store";
 import { supabase, type Lesson } from "@/lib/supabase";
 
@@ -311,5 +310,5 @@ function Admin() {
 }
 
 export default function AdminPage() {
-  return <Shell><Admin /></Shell>;
+  return <Admin />;
 }

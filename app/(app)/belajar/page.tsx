@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { CountUp, Icon, type IconName } from "@/components/fx";
-import Shell from "@/components/Shell";
 import { useStore } from "@/lib/store";
 
 const order = (i: number) => ({ "--i": i }) as CSSProperties;
@@ -99,5 +98,5 @@ function Dashboard() {
 }
 
 export default function Belajar() {
-  return <Shell><Dashboard /></Shell>;
+  return <Dashboard />;
 }

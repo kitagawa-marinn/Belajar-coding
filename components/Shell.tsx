@@ -96,7 +96,7 @@ export default function Shell({ children }: { children: ReactNode }) {
                 masuk peringkat, dan mendapat sertifikat.
               </p>
             )}
-            {children}
+            <div key={path} className="view">{children}</div>
           </>
         )}
       </main>

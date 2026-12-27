@@ -3,26 +3,30 @@
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Icon } from "@/components/fx";
-import Shell from "@/components/Shell";
 import { useStore } from "@/lib/store";
 import { LEAGUES, supabase } from "@/lib/supabase";
 
 type Row = { rank: number; username: string; xp: number };
 
+const cache = new Map<string, Row[]>();
+
 function Board({ kind, me }: { kind: "liga" | "total"; me: string | null }) {
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const key = `${kind}:${me}`;
+  const [rows, setRows] = useState<Row[] | null>(() => cache.get(key) ?? null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     const request = kind === "liga" ? supabase.rpc("league_board") : supabase.rpc("leaderboard", { p_limit: 50 });
     void request.then(({ data, error }) => {
       if (error) return setFailed(true);
-      setRows((data as { rank: number; username: string; xp?: number; total_xp?: number }[])
-        .map((r) => ({ rank: r.rank, username: r.username, xp: r.xp ?? r.total_xp ?? 0 })));
+      const fresh = (data as { rank: number; username: string; xp?: number; total_xp?: number }[])
+        .map((r) => ({ rank: r.rank, username: r.username, xp: r.xp ?? r.total_xp ?? 0 }));
+      cache.set(key, fresh);
+      setRows(fresh);
     });
-  }, [kind]);
+  }, [kind, key]);
 
-  if (failed) return <p>Peringkat belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</p>;
+  if (failed && !rows) return <p>Peringkat belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</p>;
   if (!rows) return <p role="status">Memuat peringkat…</p>;
   if (!rows.length) return <p>{kind === "liga" ? "Belum ada XP di liga ini minggu ini. Jadilah yang pertama." : "Belum ada yang masuk peringkat."}</p>;
   // Tiga besar tampil sebagai podium bila pesertanya sudah cukup.
@@ -89,5 +93,5 @@ function Ranking() {
 }
 
 export default function Peringkat() {
-  return <Shell><Ranking /></Shell>;
+  return <Ranking />;
 }

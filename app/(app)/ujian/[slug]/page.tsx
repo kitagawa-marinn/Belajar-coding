@@ -5,7 +5,6 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { Confetti, Ring } from "@/components/fx";
 import QuestionView from "@/components/QuestionView";
-import Shell from "@/components/Shell";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 
@@ -68,5 +67,5 @@ function Exam({ slug }: { slug: string }) {
 
 export default function UjianPage() {
   const { slug } = useParams<{ slug: string }>();
-  return <Shell><Exam key={slug} slug={slug} /></Shell>;
+  return <Exam key={slug} slug={slug} />;
 }
